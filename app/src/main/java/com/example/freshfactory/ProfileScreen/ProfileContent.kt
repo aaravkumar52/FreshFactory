@@ -8,10 +8,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -33,10 +34,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.freshfactory.AddressScreen.AddressManagementScreen
 import com.example.freshfactory.DataBase.UserProfile
+import com.example.freshfactory.FreshFactoryBackground
 import com.example.freshfactory.OrdersScreen.MyOrdersScreen
 import com.example.freshfactory.ui.theme.FreshFactoryTheme
 import coil.compose.AsyncImage
@@ -44,6 +47,8 @@ import coil.compose.AsyncImage
 data class ProfileCategory(
     val title: String,
     val icon: ImageVector,
+    val iconBgColor: Color = Color(0xFFE8F5E9),
+    val iconTintColor: Color = Color(0xFF2E7D32),
     val onClick: () -> Unit = {}
 )
 
@@ -112,6 +117,7 @@ fun ProfileContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileMainContent(
     userProfile: UserProfile?,
@@ -125,155 +131,346 @@ fun ProfileMainContent(
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showImagePickerSheet by remember { mutableStateOf(false) }
 
-    val categories = listOf(
-        ProfileCategory("Edit Profile", Icons.Default.Person, onEditClick),
-        ProfileCategory("My Orders", Icons.Default.ShoppingCart, onMyOrdersClick),
-        ProfileCategory("My Address", Icons.Default.LocationOn, onMyAddressClick),
-        ProfileCategory("Payment Methods", Icons.Default.AccountBox),
-        ProfileCategory("Notification", Icons.Default.Notifications),
-        ProfileCategory("Help & Support", Icons.Default.Info),
-        ProfileCategory(
-            title = if (isLoggedIn) "Logout" else "Login",
-            icon = if (isLoggedIn) Icons.AutoMirrored.Filled.ExitToApp else Icons.AutoMirrored.Filled.Login,
-            onClick = onLogoutClick
+    // Activity Launchers for Photo Upload
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        uri?.let { selectedImageUri = it }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+        bitmap?.let {
+            capturedBitmap = it
+            selectedImageUri = null
+        }
+    }
+
+    Scaffold(
+        containerColor = FreshFactoryBackground
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 0.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 1. Hero User Profile Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Profile Avatar Frame
+                        Box(
+                            modifier = Modifier.size(100.dp),
+                            contentAlignment = Alignment.BottomEnd
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .border(3.dp, Color(0xFF2E7D32), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when {
+                                    selectedImageUri != null -> {
+                                        AsyncImage(
+                                            model = selectedImageUri,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    capturedBitmap != null -> {
+                                        Image(
+                                            bitmap = capturedBitmap!!.asImageBitmap(),
+                                            contentDescription = "Profile Photo",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    else -> {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(60.dp),
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { showImagePickerSheet = true },
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF2E7D32))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CameraAlt,
+                                    contentDescription = "Edit Image",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        // User Info
+                        Text(
+                            text = userProfile?.name ?: "Fresh Customer",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Verified,
+                                contentDescription = null,
+                                tint = Color(0xFF2E7D32),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = userProfile?.phoneNumber ?: "+91 9876543210",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onEditClick,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Edit Profile", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+
+            // 2. Quick Action Shortcut Cards
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    QuickStatCard(
+                        title = "My Orders",
+                        subtitle = "Track & History",
+                        icon = Icons.Default.ShoppingCart,
+                        iconBg = Color(0xFFE8F5E9),
+                        iconTint = Color(0xFF2E7D32),
+                        onClick = onMyOrdersClick,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    QuickStatCard(
+                        title = "Saved Addresses",
+                        subtitle = "Home / Work",
+                        icon = Icons.Default.LocationOn,
+                        iconBg = Color(0xFFE3F2FD),
+                        iconTint = Color(0xFF1976D2),
+                        onClick = onMyAddressClick,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // 3. Account Settings Section
+            item {
+                Text(
+                    text = "Account Settings",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                )
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column {
+                        ProfileOptionRow(
+                            title = "Payment Methods",
+                            subtitle = "Saved UPI & Cards",
+                            icon = Icons.Default.AccountBalanceWallet,
+                            iconBg = Color(0xFFFFF3E0),
+                            iconTint = Color(0xFFF57C00)
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileOptionRow(
+                            title = "Notifications",
+                            subtitle = "Order updates & Offers",
+                            icon = Icons.Default.Notifications,
+                            iconBg = Color(0xFFF3E5F5),
+                            iconTint = Color(0xFF7B1FA2)
+                        )
+                    }
+                }
+            }
+
+            // 4. Support & Account Actions Section
+            item {
+                Text(
+                    text = "Help & Account",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                )
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column {
+                        ProfileOptionRow(
+                            title = "Help & Customer Support",
+                            subtitle = "24/7 Dairy Assistance",
+                            icon = Icons.Default.HelpCenter,
+                            iconBg = Color(0xFFE0F7FA),
+                            iconTint = Color(0xFF0097A7)
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileOptionRow(
+                            title = if (isLoggedIn) "Logout" else "Login",
+                            subtitle = if (isLoggedIn) "Sign out of your account" else "Sign in to save orders",
+                            icon = if (isLoggedIn) Icons.AutoMirrored.Filled.ExitToApp else Icons.AutoMirrored.Filled.Login,
+                            iconBg = if (isLoggedIn) Color(0xFFFFEBEE) else Color(0xFFE8F5E9),
+                            iconTint = if (isLoggedIn) MaterialTheme.colorScheme.error else Color(0xFF2E7D32),
+                            onClick = onLogoutClick
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Image Picker Bottom Sheet
+    if (showImagePickerSheet) {
+        ImagePickerBottomSheet(
+            onDismissRequest = { showImagePickerSheet = false },
+            onCameraSelect = { cameraLauncher.launch(null) },
+            onGallerySelect = {
+                galleryLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onRemoveSelect = { selectedImageUri = null }
         )
-    )
+    }
+}
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+@Composable
+fun QuickStatCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.clickable { onClick() },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Spacer(modifier = Modifier.height(40.dp))
-
-        // Profile Image
-        Box(
-            modifier = Modifier.size(120.dp),
-            contentAlignment = Alignment.BottomEnd
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
-                when {
-                    selectedImageUri != null -> {
-                        AsyncImage(
-                            model = selectedImageUri,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    capturedBitmap != null ->{
-                    Image(
-                        bitmap = capturedBitmap!!.asImageBitmap(),
-                        contentDescription = "Profile Photo",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    }
-                    else -> {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            modifier = Modifier.size(80.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            }
-            // Gallery Launcher
-            val galleryLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.PickVisualMedia()
-            ) { uri: Uri? ->
-                uri?.let { selectedImageUri = it }
-            }
-            // Camera Launcher
-            val cameraLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.TakePicturePreview()
-            ) { bitmap: Bitmap? ->
-                bitmap?.let {
-                    capturedBitmap = it
-                    selectedImageUri = null
-                }
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
             }
 
-            IconButton(
-                onClick = { showImagePickerSheet = true },
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CameraAlt,
-                    contentDescription = "Edit Image",
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            // Render Bottom sheet Dashboard when triggered
-            if (showImagePickerSheet) {
-                ImagePickerBottomSheet(
-                    onDismissRequest = { showImagePickerSheet = false },
-                    onCameraSelect = {
-                        cameraLauncher.launch(null)
-                    },
-                    onGallerySelect = {
-                        galleryLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    onRemoveSelect = {
-                        selectedImageUri = null
-                    }
-                    )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = userProfile?.name ?: "User Name",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = userProfile?.email ?: "username@example.com",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.outline
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // Profile Categories
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(categories) { category ->
-                ProfileOptionItem(category)
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+            Column {
+                Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             }
         }
     }
 }
 
+@Composable
+fun ProfileOptionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    onClick: () -> Unit = {}
+) {
+    ListItem(
+        modifier = Modifier.clickable { onClick() },
+        headlineContent = {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        },
+        supportingContent = {
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        },
+        leadingContent = {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = title, tint = iconTint, modifier = Modifier.size(22.dp))
+            }
+        },
+        trailingContent = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Go",
+                tint = MaterialTheme.colorScheme.outline
+            )
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImagePickerBottomSheet(
-    onDismissRequest:() -> Unit,
-    onCameraSelect:() -> Unit,
-    onGallerySelect:() -> Unit,
-    onRemoveSelect:() -> Unit
+    onDismissRequest: () -> Unit,
+    onCameraSelect: () -> Unit,
+    onGallerySelect: () -> Unit,
+    onRemoveSelect: () -> Unit
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -292,15 +489,11 @@ fun ImagePickerBottomSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            // Take photo
+
             ListItem(
-                headlineContent = {Text("Click Photo") },
+                headlineContent = { Text("Click Photo") },
                 leadingContent = {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = "Camera",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                    Icon(imageVector = Icons.Default.CameraAlt, contentDescription = "Camera", tint = MaterialTheme.colorScheme.primary)
                 },
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -310,15 +503,10 @@ fun ImagePickerBottomSheet(
                     }
             )
 
-            // Choose from Gallery
             ListItem(
                 headlineContent = { Text("Choose from Gallery") },
                 leadingContent = {
-                    Icon(
-                        imageVector = Icons.Default.PhotoLibrary,
-                        contentDescription = "Gallery",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                    Icon(imageVector = Icons.Default.PhotoLibrary, contentDescription = "Gallery", tint = MaterialTheme.colorScheme.primary)
                 },
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -328,14 +516,10 @@ fun ImagePickerBottomSheet(
                     }
             )
 
-            // Remove Current Photo
             ListItem(
                 headlineContent = { Text("Remove Photo", color = MaterialTheme.colorScheme.error) },
                 leadingContent = {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Remove",
-                        tint = MaterialTheme.colorScheme.error)
+                    Icon(imageVector = Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
                 },
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -428,45 +612,16 @@ fun EditProfileContent(
     }
 }
 
-@Composable
-fun ProfileOptionItem(category: ProfileCategory) {
-    ListItem(
-        headlineContent = {
-            Text(
-                text = category.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
-            )
-        },
-        leadingContent = {
-            Icon(
-                imageVector = category.icon,
-                contentDescription = category.title,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        trailingContent = {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "Go",
-                tint = MaterialTheme.colorScheme.outline
-            )
-        },
-        modifier = Modifier.clickable { category.onClick() }
-    )
-}
-
 @Preview(showBackground = true)
 @Composable
 fun ProfileContentPreview() {
     FreshFactoryTheme {
         Surface {
-            // ProfileMainContent accepts UI state directly, avoiding instantiation of ProfileViewModel during preview
             ProfileMainContent(
                 userProfile = UserProfile(
                     name = "John Doe",
                     email = "username@example.com",
-                    phoneNumber = "1234567890"
+                    phoneNumber = "+91 9876543210"
                 ),
                 onEditClick = {}
             )
