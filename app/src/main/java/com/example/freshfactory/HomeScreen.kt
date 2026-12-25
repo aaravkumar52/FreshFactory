@@ -22,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -197,8 +199,27 @@ fun AppNavigation(
                     },
                     actions = {
                         if (selectedTab == 0) {
+                            val totalCartCount = cartItems.sumOf { it.quantity }
                             IconButton(onClick = { backStack.add(CartRoute) }) {
-                                Icon(Icons.Filled.ShoppingCart, contentDescription = "Cart")
+                                if (totalCartCount > 0) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge(
+                                                containerColor = Color.Red,
+                                                contentColor = Color.White
+                                            ) {
+                                                Text(
+                                                    text = if (totalCartCount > 99) "99+" else "$totalCartCount",
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    ) {
+                                        Icon(Icons.Filled.ShoppingCart, contentDescription = "Cart")
+                                    }
+                                } else {
+                                    Icon(Icons.Filled.ShoppingCart, contentDescription = "Cart")
+                                }
                             }
                         } else {
                             // Spacer to balance the navigation icon and keep the title centered
