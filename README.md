@@ -64,20 +64,20 @@ For the full master technical specification, workflow diagrams, and development 
 
 ```mermaid
 graph TD
-    subgraph Android Native App (:app)
-        Compose[Jetpack Compose Material 3]
-        VM[ViewModels & StateFlow]
-        Room[(Room Database v4)]
-        Retrofit[Retrofit 2 & OkHttp 3]
+    subgraph Android_App["Android Native App (:app)"]
+        Compose["Jetpack Compose Material 3"]
+        VM["ViewModels & StateFlow"]
+        Room["Room Database v4"]
+        Retrofit["Retrofit 2 & OkHttp 3"]
     end
 
-    subgraph Backend Server (:server)
-        Ktor[Kotlin Ktor Netty Server :8081]
-        Repo[In-Memory Mock Repo / Database]
+    subgraph Backend_Server["Backend Server (:server)"]
+        Ktor["Kotlin Ktor Netty Server :8081"]
+        Repo["In-Memory Mock Repo / Database"]
     end
 
-    subgraph Cloud Services
-        FirebaseAuth[Firebase Auth - Phone OTP & Google]
+    subgraph Cloud_Services["Cloud Services"]
+        FirebaseAuth["Firebase Auth - Phone OTP & Google"]
     end
 
     Compose <--> VM

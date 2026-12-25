@@ -46,26 +46,26 @@
 
 ```mermaid
 flowchart TD
-    Start([App Launch]) --> CheckAuth{Is Authenticated?}
-    CheckAuth -- No --> AuthScreen[AuthScreen: Phone OTP / Google / Guest]
-    AuthScreen -- Login / Guest --> HomeScreen[Home Tab: Product Catalog]
+    Start(["App Launch"]) --> CheckAuth{"Is Authenticated?"}
+    CheckAuth -- No --> AuthScreen["AuthScreen: Phone OTP / Google / Guest"]
+    AuthScreen -- Login / Guest --> HomeScreen["Home Tab: Product Catalog"]
     CheckAuth -- Yes --> HomeScreen
 
-    HomeScreen -- Tap Product Card --> AddCart[CartViewModel: Add Item]
-    HomeScreen -- Tap Cart Icon --> CartScreen[CartTab: Cart Management]
-    HomeScreen -- Tap Profile Tab --> ProfileScreen[ProfileTab: User Dashboard]
+    HomeScreen -- Tap Product Card --> AddCart["CartViewModel: Add Item"]
+    HomeScreen -- Tap Cart Icon --> CartScreen["CartTab: Cart Management"]
+    HomeScreen -- Tap Profile Tab --> ProfileScreen["ProfileTab: User Dashboard"]
 
-    CartScreen -- Tap Proceed to Checkout --> CheckoutScreen[CheckoutScreen]
-    CheckoutScreen -- Select Address & Payment --> PlaceOrder[Tap Place Order]
-    PlaceOrder --> OrderSuccess[Order Success Dialog]
-    OrderSuccess -- Tap View My Orders --> OrdersScreen[My Orders List]
+    CartScreen -- Tap Proceed to Checkout --> CheckoutScreen["CheckoutScreen"]
+    CheckoutScreen -- Select Address & Payment --> PlaceOrder["Tap Place Order"]
+    PlaceOrder --> OrderSuccess["Order Success Dialog"]
+    OrderSuccess -- Tap View My Orders --> OrdersScreen["My Orders List"]
 
-    ProfileScreen -- Tap Saved Addresses --> AddressScreen[Saved Addresses List]
-    AddressScreen -- Tap Add New Address --> AddEditAddressScreen[Add / Edit Address Page]
+    ProfileScreen -- Tap Saved Addresses --> AddressScreen["Saved Addresses List"]
+    AddressScreen -- Tap Add New Address --> AddEditAddressScreen["Add / Edit Address Page"]
     AddEditAddressScreen -- Save Address --> AddressScreen
 
     ProfileScreen -- Tap My Orders --> OrdersScreen
-    OrdersScreen -- Tap Order Card --> OrderDetailsScreen[Order Details & Progress Stepper]
+    OrdersScreen -- Tap Order Card --> OrderDetailsScreen["Order Details & Progress Stepper"]
 ```
 
 ### 2.2 Detailed Workflow Description
