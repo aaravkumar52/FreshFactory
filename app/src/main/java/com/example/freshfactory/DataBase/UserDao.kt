@@ -12,4 +12,7 @@ interface UserDao {
 
     @Query("SELECT * FROM user_profile WHERE id = 0")
     fun getProfile(): Flow<UserProfile?>
+
+    @Query("SELECT * FROM user_profile WHERE id = 0")
+    suspend fun getProfileDirect(): UserProfile?
 }

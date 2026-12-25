@@ -5,10 +5,11 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [UserProfile::class, OrderEntity::class], version = 2, exportSchema = false)
+@Database(entities = [UserProfile::class, OrderEntity::class, AddressEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract val dao: UserDao
     abstract val orderDao: OrderDao
+    abstract val addressDao: AddressDao
 
     companion object {
         @Volatile

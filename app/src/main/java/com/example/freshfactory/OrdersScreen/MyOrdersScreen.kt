@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import com.example.freshfactory.DataBase.OrderEntity
 import com.example.freshfactory.FreshFactoryBackground
 import com.example.freshfactory.ui.theme.FreshFactoryTheme
@@ -30,28 +32,52 @@ import java.util.Locale
 @Composable
 fun MyOrdersScreen(
     viewModel: OrdersViewModel = viewModel(),
-    onBackClick: () -> Unit = {}
+    onBackClick: () -> Unit = {},
+    onSubBackChange: (onBack: () -> Unit) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var selectedOrderForDetails by remember { mutableStateOf<OrderEntity?>(null) }
 
-    when (val state = uiState) {
-        is OrdersUiState.Loading -> {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
+    val currentBackAction: () -> Unit = if (selectedOrderForDetails != null) {
+        { selectedOrderForDetails = null }
+    } else {
+        onBackClick
+    }
+
+    LaunchedEffect(currentBackAction) {
+        onSubBackChange(currentBackAction)
+    }
+
+    BackHandler(enabled = selectedOrderForDetails != null) {
+        selectedOrderForDetails = null
+    }
+
+    if (selectedOrderForDetails != null) {
+        OrderDetailsScreen(
+            order = selectedOrderForDetails!!,
+            onBackClick = { selectedOrderForDetails = null }
+        )
+    } else {
+        when (val state = uiState) {
+            is OrdersUiState.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             }
-        }
-        is OrdersUiState.Success -> {
-            MyOrdersContent(
-                orders = state.orders,
-                selectedFilter = state.selectedFilter,
-                onFilterSelected = { filter -> viewModel.setFilter(filter) },
-                onCancelOrder = { orderId -> viewModel.cancelOrder(orderId) },
-                onReorder = { order -> viewModel.reorder(order) },
-                onBackClick = onBackClick
-            )
+            is OrdersUiState.Success -> {
+                MyOrdersContent(
+                    orders = state.orders,
+                    selectedFilter = state.selectedFilter,
+                    onFilterSelected = { filter -> viewModel.setFilter(filter) },
+                    onOrderClick = { order -> selectedOrderForDetails = order },
+                    onCancelOrder = { orderId -> viewModel.cancelOrder(orderId) },
+                    onReorder = { order -> viewModel.reorder(order) },
+                    onBackClick = onBackClick
+                )
+            }
         }
     }
 }
@@ -62,6 +88,7 @@ fun MyOrdersContent(
     orders: List<OrderEntity>,
     selectedFilter: String?,
     onFilterSelected: (String?) -> Unit,
+    onOrderClick: (OrderEntity) -> Unit = {},
     onCancelOrder: (String) -> Unit,
     onReorder: (OrderEntity) -> Unit,
     onBackClick: () -> Unit
@@ -78,14 +105,6 @@ fun MyOrdersContent(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
                 }
             )
         }
@@ -134,6 +153,7 @@ fun MyOrdersContent(
                     items(orders, key = { it.id }) { order ->
                         OrderCardItem(
                             order = order,
+                            onOrderClick = { onOrderClick(order) },
                             onCancelOrder = { onCancelOrder(order.id) },
                             onReorder = { onReorder(order) }
                         )
@@ -147,11 +167,14 @@ fun MyOrdersContent(
 @Composable
 fun OrderCardItem(
     order: OrderEntity,
+    onOrderClick: () -> Unit = {},
     onCancelOrder: () -> Unit,
     onReorder: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOrderClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = Color.White

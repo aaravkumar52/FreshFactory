@@ -1,10 +1,13 @@
 package com.example.freshfactory.OrdersScreen
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.freshfactory.DataBase.AppDatabase
 import com.example.freshfactory.DataBase.OrderEntity
+import com.example.freshfactory.Network.NetworkClient
+import com.example.freshfactory.Network.OrderRequestNetworkDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,23 +50,15 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         seedInitialMockOrdersIfEmpty()
+        syncOrdersWithBackend()
     }
 
     private fun seedInitialMockOrdersIfEmpty() {
         viewModelScope.launch(Dispatchers.IO) {
             val existingOrders = orderDao.getAllOrders().firstOrNull()
             if (existingOrders.isNullOrEmpty()) {
+                val now = System.currentTimeMillis()
                 val mockOrders = listOf(
-                    OrderEntity(
-                        id = "ORD-98421",
-                        orderDate = "24 Oct 2024, 08:30 AM",
-                        totalAmount = 180.0,
-                        status = "Delivered",
-                        deliveryAddress = "123 Green Avenue, Flat 4B, City",
-                        paymentMethod = "UPI / PhonePe",
-                        itemsCount = 3,
-                        itemsSummary = "2x Fresh Cow Milk 1L, 1x Fresh Paneer 200g"
-                    ),
                     OrderEntity(
                         id = "ORD-98422",
                         orderDate = "25 Oct 2024, 07:15 AM",
@@ -72,20 +67,48 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
                         deliveryAddress = "123 Green Avenue, Flat 4B, City",
                         paymentMethod = "Cash on Delivery",
                         itemsCount = 2,
-                        itemsSummary = "1x Cow Ghee 500ml, 1x Buffalo Milk 1L"
+                        itemsSummary = "1x Cow Ghee 500ml, 1x Buffalo Milk 1L",
+                        timestamp = now - 100000
                     ),
                     OrderEntity(
-                        id = "ORD-98420",
-                        orderDate = "20 Oct 2024, 09:00 AM",
-                        totalAmount = 90.0,
-                        status = "Cancelled",
+                        id = "ORD-98421",
+                        orderDate = "24 Oct 2024, 08:30 AM",
+                        totalAmount = 180.0,
+                        status = "Delivered",
                         deliveryAddress = "123 Green Avenue, Flat 4B, City",
-                        paymentMethod = "UPI",
-                        itemsCount = 1,
-                        itemsSummary = "1x Fresh Curd 500g"
+                        paymentMethod = "UPI / PhonePe",
+                        itemsCount = 3,
+                        itemsSummary = "2x Fresh Cow Milk 1L, 1x Fresh Paneer 200g",
+                        timestamp = now - 200000
                     )
                 )
                 orderDao.insertOrders(mockOrders)
+            }
+        }
+    }
+
+    private fun syncOrdersWithBackend() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val remoteOrders = NetworkClient.apiService.getOrders()
+                if (remoteOrders.isNotEmpty()) {
+                    val localOrders = remoteOrders.map { dto ->
+                        OrderEntity(
+                            id = dto.id,
+                            orderDate = dto.orderDate,
+                            totalAmount = dto.totalAmount,
+                            status = dto.status,
+                            deliveryAddress = dto.deliveryAddress,
+                            paymentMethod = dto.paymentMethod,
+                            itemsCount = dto.itemsCount,
+                            itemsSummary = dto.itemsSummary,
+                            timestamp = dto.timestamp
+                        )
+                    }
+                    orderDao.insertOrders(localOrders)
+                }
+            } catch (e: Exception) {
+                Log.e("OrdersViewModel", "Failed to sync orders from backend API: ${e.message}")
             }
         }
     }
@@ -94,9 +117,51 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         _selectedFilter.value = filter
     }
 
+    fun placeOrder(order: OrderEntity) {
+        _selectedFilter.value = null // Reset filter to "All" so the newly placed order is immediately visible
+        viewModelScope.launch(Dispatchers.IO) {
+            // 1. Save locally to Room DB immediately for instant UI responsiveness
+            orderDao.insertOrder(order)
+
+            // 2. Post to backend API
+            try {
+                val requestDto = OrderRequestNetworkDto(
+                    itemsSummary = order.itemsSummary,
+                    itemsCount = order.itemsCount,
+                    totalAmount = order.totalAmount,
+                    deliveryAddress = order.deliveryAddress,
+                    paymentMethod = order.paymentMethod
+                )
+                val responseDto = NetworkClient.apiService.placeOrder(requestDto)
+                val serverOrder = OrderEntity(
+                    id = responseDto.id,
+                    orderDate = responseDto.orderDate,
+                    totalAmount = responseDto.totalAmount,
+                    status = responseDto.status,
+                    deliveryAddress = responseDto.deliveryAddress,
+                    paymentMethod = responseDto.paymentMethod,
+                    itemsCount = responseDto.itemsCount,
+                    itemsSummary = responseDto.itemsSummary,
+                    timestamp = responseDto.timestamp
+                )
+                orderDao.insertOrder(serverOrder)
+            } catch (e: Exception) {
+                Log.e("OrdersViewModel", "Failed to post order to backend server: ${e.message}")
+            }
+        }
+    }
+
     fun cancelOrder(orderId: String) {
         viewModelScope.launch(Dispatchers.IO) {
+            // 1. Update Room DB locally
             orderDao.updateOrderStatus(orderId, "Cancelled")
+
+            // 2. Post cancellation to backend API
+            try {
+                NetworkClient.apiService.cancelOrder(orderId)
+            } catch (e: Exception) {
+                Log.e("OrdersViewModel", "Failed to cancel order on backend server: ${e.message}")
+            }
         }
     }
 
@@ -106,9 +171,10 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
             val newOrder = order.copy(
                 id = newOrderId,
                 orderDate = "Just now",
-                status = "Placed"
+                status = "Placed",
+                timestamp = System.currentTimeMillis()
             )
-            orderDao.insertOrder(newOrder)
+            placeOrder(newOrder)
         }
     }
 }

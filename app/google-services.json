@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "856208915598",
+    "project_id": "freshfactoryapp",
+    "storage_bucket": "freshfactoryapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:856208915598:android:2e48a7a91165950def5ddf",
+        "android_client_info": {
+          "package_name": "com.example.freshfactory"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "856208915598-vb8kfdpganc10q71g2dk2e31g6gbqc59.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.freshfactory",
+            "certificate_hash": "f312ea30b53a74793810090ae3cf5250212f7de1"
+          }
+        },
+        {
+          "client_id": "856208915598-tonqciacbcgehh22vqqpvj41urpvm83p.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCx7XfGKHdBDzSOf-dARPz79XuXPzWczg4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "856208915598-tonqciacbcgehh22vqqpvj41urpvm83p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -2,6 +2,7 @@ package com.example.freshfactory.ProfileScreen
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,10 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,10 +30,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.freshfactory.AddressScreen.AddressManagementScreen
 import com.example.freshfactory.DataBase.UserProfile
 import com.example.freshfactory.OrdersScreen.MyOrdersScreen
 import com.example.freshfactory.ui.theme.FreshFactoryTheme
@@ -45,14 +50,41 @@ data class ProfileCategory(
 @Composable
 fun ProfileContent(
     viewModel: ProfileViewModel = viewModel(),
-    onMyOrdersClick: (() -> Unit)? = null
+    initialIsViewingOrders: Boolean = false,
+    onSubScreenChange: (isSubScreen: Boolean, onBack: (() -> Unit)?) -> Unit = { _, _ -> },
+    onMyOrdersClick: (() -> Unit)? = null,
+    onLogoutClick: (() -> Unit)? = null,
+    isLoggedIn: Boolean = true
 ) {
     var isEditing by remember { mutableStateOf(false) }
-    var isViewingOrders by remember { mutableStateOf(false) }
+    var isViewingOrders by remember { mutableStateOf(initialIsViewingOrders) }
+    var isViewingAddresses by remember { mutableStateOf(false) }
+    var ordersBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
 
-    if (isViewingOrders) {
-        MyOrdersScreen(onBackClick = { isViewingOrders = false })
+    val isSubScreen = isViewingAddresses || isViewingOrders || isEditing
+    val backAction: (() -> Unit)? = when {
+        isViewingAddresses -> { { isViewingAddresses = false } }
+        isViewingOrders -> ordersBackAction ?: { isViewingOrders = false }
+        isEditing -> { { isEditing = false } }
+        else -> null
+    }
+
+    LaunchedEffect(isSubScreen, backAction) {
+        onSubScreenChange(isSubScreen, backAction)
+    }
+
+    BackHandler(enabled = isSubScreen) {
+        backAction?.invoke()
+    }
+
+    if (isViewingAddresses) {
+        AddressManagementScreen(onBackClick = { isViewingAddresses = false })
+    } else if (isViewingOrders) {
+        MyOrdersScreen(
+            onBackClick = { isViewingOrders = false },
+            onSubBackChange = { onBack -> ordersBackAction = onBack }
+        )
     } else if (isEditing) {
         EditProfileContent(
             userProfile = userProfile,
@@ -72,7 +104,10 @@ fun ProfileContent(
                 } else {
                     isViewingOrders = true
                 }
-            }
+            },
+            onMyAddressClick = { isViewingAddresses = true },
+            onLogoutClick = { onLogoutClick?.invoke() },
+            isLoggedIn = isLoggedIn
         )
     }
 }
@@ -81,7 +116,10 @@ fun ProfileContent(
 fun ProfileMainContent(
     userProfile: UserProfile?,
     onEditClick: () -> Unit,
-    onMyOrdersClick: () -> Unit = {}
+    onMyOrdersClick: () -> Unit = {},
+    onMyAddressClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
+    isLoggedIn: Boolean = true
 ) {
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -90,11 +128,15 @@ fun ProfileMainContent(
     val categories = listOf(
         ProfileCategory("Edit Profile", Icons.Default.Person, onEditClick),
         ProfileCategory("My Orders", Icons.Default.ShoppingCart, onMyOrdersClick),
-        ProfileCategory("My Address", Icons.Default.LocationOn),
+        ProfileCategory("My Address", Icons.Default.LocationOn, onMyAddressClick),
         ProfileCategory("Payment Methods", Icons.Default.AccountBox),
         ProfileCategory("Notification", Icons.Default.Notifications),
         ProfileCategory("Help & Support", Icons.Default.Info),
-        ProfileCategory("Logout", Icons.AutoMirrored.Filled.ExitToApp)
+        ProfileCategory(
+            title = if (isLoggedIn) "Logout" else "Login",
+            icon = if (isLoggedIn) Icons.AutoMirrored.Filled.ExitToApp else Icons.AutoMirrored.Filled.Login,
+            onClick = onLogoutClick
+        )
     )
 
     Column(
@@ -311,7 +353,8 @@ fun ImagePickerBottomSheet(
 fun EditProfileContent(
     userProfile: UserProfile?,
     onSave: (String, String, String) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    showTopBar: Boolean = false
 ) {
     var name by remember { mutableStateOf(userProfile?.name ?: "") }
     var phone by remember { mutableStateOf(userProfile?.phoneNumber ?: "") }
@@ -320,12 +363,7 @@ fun EditProfileContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Edit Profile") },
-                navigationIcon = {
-                    IconButton(onClick = onCancel) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
+                title = { Text("Edit Profile") }
             )
         }
     ) { padding ->
@@ -347,8 +385,14 @@ fun EditProfileContent(
 
             OutlinedTextField(
                 value = phone,
-                onValueChange = { phone = it },
+                onValueChange = { input ->
+                    val digitsOnly = input.filter { it.isDigit() }
+                    if (digitsOnly.length <= 10) {
+                        phone = digitsOnly
+                    }
+                },
                 label = { Text("Phone Number") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )

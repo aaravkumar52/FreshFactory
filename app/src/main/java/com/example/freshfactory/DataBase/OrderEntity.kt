@@ -13,5 +13,6 @@ data class OrderEntity(
     val deliveryAddress: String,
     val paymentMethod: String,
     val itemsCount: Int,
-    val itemsSummary: String
+    val itemsSummary: String,
+    val timestamp: Long = System.currentTimeMillis()
 )

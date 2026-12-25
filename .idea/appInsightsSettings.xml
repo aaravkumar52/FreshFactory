@@ -9,10 +9,10 @@
             <InsightsFilterSettings>
               <option name="connection">
                 <ConnectionSetting>
-                  <option name="appId" value="PLACEHOLDER" />
-                  <option name="mobileSdkAppId" value="" />
-                  <option name="projectId" value="" />
-                  <option name="projectNumber" value="" />
+                  <option name="appId" value="com.example.freshfactory" />
+                  <option name="mobileSdkAppId" value="1:856208915598:android:2e48a7a91165950def5ddf" />
+                  <option name="projectId" value="freshfactoryapp" />
+                  <option name="projectNumber" value="856208915598" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />

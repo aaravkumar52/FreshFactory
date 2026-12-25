@@ -40,7 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,13 +72,25 @@ import com.example.freshfactory.CartScreen.CartContent
 import com.example.freshfactory.CartScreen.CartItem
 import com.example.freshfactory.CartScreen.CartScreen
 import com.example.freshfactory.CartScreen.CartViewModel
+import com.example.freshfactory.CheckoutScreen.CheckoutScreen
+import com.example.freshfactory.CheckoutScreen.OrderSuccessDialog
+import com.example.freshfactory.DataBase.OrderEntity
+import com.example.freshfactory.Model.Product
+import com.example.freshfactory.Model.toCartItem
+import com.example.freshfactory.OrdersScreen.OrdersViewModel
 import com.example.freshfactory.ui.theme.FreshFactoryTheme
 import kotlinx.coroutines.launch
 import com.example.freshfactory.ProfileScreen.ProfileContent
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
+import com.example.freshfactory.Auth.AuthScreen
+import com.example.freshfactory.Auth.AuthUiState
+import com.example.freshfactory.Auth.AuthViewModel
 
 @Serializable
 data object HomeRoute : NavKey
@@ -85,14 +99,41 @@ data object HomeRoute : NavKey
 data object CartRoute : NavKey
 
 @Serializable
-data object ProfileRoute : NavKey
+data class ProfileRoute(val openOrdersDirectly: Boolean = false) : NavKey
+
+@Serializable
+data object CheckoutRoute : NavKey
+
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppNavigation(
+    cartViewModel: CartViewModel = viewModel(),
+    ordersViewModel: OrdersViewModel = viewModel(),
+    authViewModel: AuthViewModel = viewModel()
+) {
+    val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
+    var isAuthenticated by remember { mutableStateOf(authUiState is AuthUiState.Success) }
 
+    LaunchedEffect(authUiState) {
+        if (authUiState is AuthUiState.Success) {
+            isAuthenticated = true
+        } else if (authUiState is AuthUiState.Idle) {
+            isAuthenticated = false
+        }
+    }
 
-    @Composable
-    fun AppNavigation(cartViewModel: CartViewModel = viewModel()) {
+    if (!isAuthenticated) {
+        AuthScreen(
+            viewModel = authViewModel,
+            onAuthSuccess = { isAuthenticated = true },
+            onSkip = { isAuthenticated = true }
+        )
+    } else {
         val backStack = rememberNavBackStack(HomeRoute)
         val cartItems by cartViewModel.cartItems.collectAsStateWithLifecycle()
+        var successDialogInfo by remember { mutableStateOf<Pair<String, Double>?>(null) }
+        var isProfileSubScreen by remember { mutableStateOf(false) }
+        var profileBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
         
         // Sync selectedTab with the backstack state
         val selectedTab = when (backStack.lastOrNull()) {
@@ -139,11 +180,16 @@ data object ProfileRoute : NavKey
                         )
                     },
                     navigationIcon = {
+                        val currentRoute = backStack.lastOrNull()
                         if (selectedTab == 0) {
                             IconButton(onClick = { /* show menu list */ }) {
                                 Icon(Icons.Filled.Menu, contentDescription = "Menu")
                             }
-                        } else if (backStack.size > 1) {
+                        } else if (selectedTab == 2 && isProfileSubScreen && profileBackAction != null) {
+                            IconButton(onClick = { profileBackAction?.invoke() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                        } else if (backStack.size > 1 && currentRoute !is CartRoute && currentRoute !is ProfileRoute) {
                             IconButton(onClick = { backStack.removeLastOrNull() }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                             }
@@ -171,14 +217,19 @@ data object ProfileRoute : NavKey
                 CustomBottomAppBar(
                     selectedItem = selectedTab,
                     onItemSelected = { index ->
-                        val route = when (index) {
+                        val targetRoute = when (index) {
                             0 -> HomeRoute
                             1 -> CartRoute
-                            2 -> ProfileRoute
+                            2 -> ProfileRoute()
                             else -> HomeRoute
                         }
-                        if (backStack.lastOrNull() != route) {
-                            backStack.add(route)
+                        if (backStack.lastOrNull() != targetRoute) {
+                            while (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                            if (targetRoute != HomeRoute) {
+                                backStack.add(targetRoute)
+                            }
                         }
                     }
                 )
@@ -209,15 +260,74 @@ data object ProfileRoute : NavKey
                             totalPrice = cartViewModel.totalPrice,
                             onIncreaseQuantity = { cartViewModel.updateQuantity(it, 1) },
                             onDecreaseQuantity = { cartViewModel.updateQuantity(it, -1) },
-                            onRemoveItem = { cartViewModel.removeFromCart(it) })
+                            onRemoveItem = { cartViewModel.removeFromCart(it) },
+                            onCheckoutClick = { backStack.add(CheckoutRoute) }
+                        )
                     }
-                    entry<ProfileRoute> {
-                        ProfileContent()
+                    entry<CheckoutRoute> {
+                        CheckoutScreen(
+                            cartItems = cartItems,
+                            totalPrice = cartViewModel.totalPrice,
+                            onPlaceOrder = { paymentMethod, address ->
+                                val summary = cartItems.joinToString(", ") { "${it.quantity}x ${it.name}" }
+                                val count = cartItems.sumOf { it.quantity }
+                                val orderId = "ORD-${System.currentTimeMillis().toString().takeLast(5)}"
+                                val dateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(
+                                    Date()
+                                )
+
+                                val newOrder = OrderEntity(
+                                    id = orderId,
+                                    orderDate = dateStr,
+                                    totalAmount = cartViewModel.totalPrice,
+                                    status = "Placed",
+                                    deliveryAddress = address,
+                                    paymentMethod = paymentMethod,
+                                    itemsCount = count,
+                                    itemsSummary = if (summary.isNotBlank()) summary else "Dairy Order",
+                                    timestamp = System.currentTimeMillis()
+                                )
+                                ordersViewModel.placeOrder(newOrder)
+                                val currentTotal = cartViewModel.totalPrice
+                                cartViewModel.clearCart()
+                                successDialogInfo = Pair(orderId, currentTotal)
+                            },
+                            onBackClick = { backStack.removeLastOrNull() }
+                        )
+                    }
+                    entry<ProfileRoute> { key ->
+                        ProfileContent(
+                            initialIsViewingOrders = key.openOrdersDirectly,
+                            onSubScreenChange = { isSub, onBack ->
+                                isProfileSubScreen = isSub
+                                profileBackAction = onBack
+                            },
+                            onLogoutClick = {
+                                authViewModel.signOut()
+                                isAuthenticated = false
+                            },
+                            isLoggedIn = authUiState is AuthUiState.Success
+                        )
                     }
                 }
             )
+
+            successDialogInfo?.let { (orderId, total) ->
+                OrderSuccessDialog(
+                    orderId = orderId,
+                    totalPrice = total,
+                    onDismiss = {
+                        successDialogInfo = null
+                        if (backStack.lastOrNull() == CheckoutRoute) {
+                            backStack.removeLastOrNull()
+                        }
+                        backStack.add(ProfileRoute(openOrdersDirectly = true))
+                    }
+                )
+            }
         }
     }
+}
 
 val FreshFactoryBackground = Color(0xFFF7FAF5)
 @Composable
@@ -267,7 +377,16 @@ fun Milk(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit) {
     val originalPrice = stringResource(R.string.price_66)
     val imageRes = R.drawable.milk_bottle_icon
 
-    val cartItem = CartItem(1, itemName, itemPrice, originalPrice, imageRes)
+    val product = Product(
+        id = 1,
+        name = itemName,
+        category = "Milk",
+        price = itemPrice,
+        rating = 4.8,
+        imageRes = imageRes,
+        originalPrice = originalPrice
+    )
+    val cartItem = product.toCartItem()
 
     Card(
         onClick = { /* Go to Description page */ },
@@ -406,7 +525,16 @@ fun Ghee(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
     val originalPrice = stringResource(R.string.price_1200)
     val imageRes = R.drawable.ghee_image_icon
 
-    val cartItem = CartItem(2, itemName, itemPrice, originalPrice, imageRes)
+    val product = Product(
+        id = 2,
+        name = itemName,
+        category = "Ghee",
+        price = itemPrice,
+        rating = 4.9,
+        imageRes = imageRes,
+        originalPrice = originalPrice
+    )
+    val cartItem = product.toCartItem()
     
     Card(
         onClick = { /* Go to Description page */ },
@@ -537,7 +665,16 @@ fun Dahi(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
     val originalPrice = stringResource(R.string.price_95)
     val imageRes = R.drawable.dahi_image_icon
 
-    val cartItem = CartItem(3, itemName, itemPrice, originalPrice, imageRes)
+    val product = Product(
+        id = 3,
+        name = itemName,
+        category = "Dahi",
+        price = itemPrice,
+        rating = 4.7,
+        imageRes = imageRes,
+        originalPrice = originalPrice
+    )
+    val cartItem = product.toCartItem()
     
     Card(
         onClick = { /* Go to Description page */ },
@@ -667,7 +804,16 @@ fun Paneer(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
     val originalPrice = stringResource(R.string.price_425)
     val imageRes = R.drawable.paneer_image_icon
 
-    val cartItem = CartItem(4, itemName, itemPrice, originalPrice, imageRes)
+    val product = Product(
+        id = 4,
+        name = itemName,
+        category = "Paneer",
+        price = itemPrice,
+        rating = 4.8,
+        imageRes = imageRes,
+        originalPrice = originalPrice
+    )
+    val cartItem = product.toCartItem()
     
     Card(
         onClick = { /* Go to Description page */ },

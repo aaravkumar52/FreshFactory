@@ -1,6 +1,5 @@
 package com.example.freshfactory.CartScreen
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,24 +29,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.freshfactory.FreshFactoryBackground
-import com.example.freshfactory.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,14 +49,16 @@ fun CartScreen(
     totalPrice: Double,
     onIncreaseQuantity: (CartItem) -> Unit,
     onDecreaseQuantity: (CartItem) -> Unit,
-    onRemoveItem: (CartItem) -> Unit
+    onRemoveItem: (CartItem) -> Unit,
+    onCheckoutClick: () -> Unit = {}
 ) {
     CartContent(
         cartItems = cartItems,
         totalPrice = totalPrice,
         onIncreaseQuantity = onIncreaseQuantity,
         onDecreaseQuantity = onDecreaseQuantity,
-        onRemoveItem = onRemoveItem
+        onRemoveItem = onRemoveItem,
+        onCheckoutClick = onCheckoutClick
     )
 }
 
@@ -72,13 +68,16 @@ fun CartContent(
     totalPrice: Double,
     onIncreaseQuantity: (CartItem) -> Unit,
     onDecreaseQuantity: (CartItem) -> Unit,
-    onRemoveItem: (CartItem) -> Unit
+    onRemoveItem: (CartItem) -> Unit,
+    onCheckoutClick: () -> Unit = {}
 ) {
     if (cartItems.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize().background(color = FreshFactoryBackground),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(color = FreshFactoryBackground),
             contentAlignment = Alignment.Center
-        )
-        {
+        ) {
             Text(text = "Your cart is empty", style = MaterialTheme.typography.headlineSmall)
         }
     } else {
@@ -128,18 +127,19 @@ fun CartContent(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    TextButton(
-                        onClick = { /* Handle checkout logic here */ },
-                        modifier = Modifier.padding(start = 220.dp).width(400.dp).height(50.dp),
-                        colors = ButtonDefaults.buttonColors(Color(0xffd6ea3c)),
-                        shape = RoundedCornerShape(50.dp),
-                        border = BorderStroke(3.dp, Color(0xff353b08))
+                    Button(
+                        onClick = onCheckoutClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = "Proceed to Pay",
-                            color = Color(0xff353b08),
+                            text = "Proceed to Checkout",
+                            color = Color.White,
                             style = MaterialTheme.typography.titleMedium,
-                            fontStyle = FontStyle.Italic
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -261,7 +261,7 @@ fun CartScreenPreview() {
         totalPrice = 0.0,
         onIncreaseQuantity = {},
         onDecreaseQuantity = {},
-        onRemoveItem = {}
+        onRemoveItem = {},
+        onCheckoutClick = {}
     )
 }
-
