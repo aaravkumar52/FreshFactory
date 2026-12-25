@@ -32,10 +32,10 @@ class CartViewModel : ViewModel() {
 
     fun updateQuantity(item: CartItem, delta: Int) {
         _cartItems.update { currentItems ->
-            currentItems.map { existingItem ->
+            currentItems.mapNotNull { existingItem ->
                 if (existingItem.id == item.id) {
-                    val newQuantity = (existingItem.quantity + delta).coerceAtLeast(1)
-                    existingItem.copy(quantity = newQuantity)
+                    val newQuantity = existingItem.quantity + delta
+                    if (newQuantity > 0) existingItem.copy(quantity = newQuantity) else null
                 } else {
                     existingItem
                 }
