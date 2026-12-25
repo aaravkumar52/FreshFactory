@@ -1,5 +1,6 @@
 package com.example.freshfactory
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,12 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -265,10 +269,13 @@ fun AppNavigation(
                 entryProvider = entryProvider {
                     entry<HomeRoute> {
                         HomeContent(
+                            cartItems = cartItems,
                             onAddToCart = {
                                 cartViewModel.addToCart(it)
                                 showSnackbar("${it.name} added to Cart")
-                                          },
+                            },
+                            onIncreaseQuantity = { cartItem -> cartViewModel.updateQuantity(cartItem, 1) },
+                            onDecreaseQuantity = { cartItem -> cartViewModel.updateQuantity(cartItem, -1) },
                             onBuyNow = {
                                 cartViewModel.addToCart(it)
                                 backStack.add(CartRoute)
@@ -351,9 +358,93 @@ fun AppNavigation(
 }
 
 val FreshFactoryBackground = Color(0xFFF7FAF5)
+
+@Composable
+fun ProductCartCounterButton(
+    quantity: Int,
+    onAddToCart: () -> Unit,
+    onIncrease: () -> Unit,
+    onDecrease: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedContent(
+        targetState = quantity > 0,
+        label = "cart_counter_transition",
+        modifier = modifier
+    ) { hasQuantity ->
+        if (hasQuantity) {
+            Surface(
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(18.dp)),
+                color = Color(0xFF075E46),
+                contentColor = Color.White
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                ) {
+                    IconButton(
+                        onClick = onDecrease,
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Remove,
+                            contentDescription = "Decrease",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+
+                    Text(
+                        text = "$quantity",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    )
+
+                    IconButton(
+                        onClick = onIncrease,
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Increase",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            IconButton(
+                onClick = onAddToCart,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .size(35.dp),
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = Color(0xFF075E46),
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.add_to_cart),
+                    tint = Color.White
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun HomeContent(
+    cartItems: List<CartItem>,
     onAddToCart: (CartItem) -> Unit,
+    onIncreaseQuantity: (CartItem) -> Unit,
+    onDecreaseQuantity: (CartItem) -> Unit,
     onBuyNow: (CartItem) -> Unit
 ) {
     LazyColumn(
@@ -373,8 +464,8 @@ fun HomeContent(
                     .padding(end = 20.dp),
                 horizontalArrangement = Arrangement.Absolute.SpaceEvenly
             ) {
-                Milk(onAddToCart, onBuyNow)
-                Ghee(onAddToCart, onBuyNow)
+                Milk(cartItems, onAddToCart, onIncreaseQuantity, onDecreaseQuantity, onBuyNow)
+                Ghee(cartItems, onAddToCart, onIncreaseQuantity, onDecreaseQuantity, onBuyNow)
             }
         }
         item {
@@ -384,15 +475,21 @@ fun HomeContent(
                     .padding(end = 20.dp),
                 horizontalArrangement = Arrangement.Absolute.SpaceEvenly
             ) {
-                Dahi(onAddToCart, onBuyNow)
-                Paneer(onAddToCart, onBuyNow)
+                Dahi(cartItems, onAddToCart, onIncreaseQuantity, onDecreaseQuantity, onBuyNow)
+                Paneer(cartItems, onAddToCart, onIncreaseQuantity, onDecreaseQuantity, onBuyNow)
             }
         }
     }
 }
 
 @Composable
-fun Milk(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit) {
+fun Milk(
+    cartItems: List<CartItem>,
+    onAddToCart: (CartItem) -> Unit,
+    onIncreaseQuantity: (CartItem) -> Unit,
+    onDecreaseQuantity: (CartItem) -> Unit,
+    onBuyNow: (CartItem) -> Unit
+) {
     val itemName = stringResource(R.string.milk_1l)
     val itemPrice = stringResource(R.string.price_60)
     val originalPrice = stringResource(R.string.price_66)
@@ -408,6 +505,7 @@ fun Milk(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit) {
         originalPrice = originalPrice
     )
     val cartItem = product.toCartItem()
+    val quantity = cartItems.find { it.id == cartItem.id }?.quantity ?: 0
 
     Card(
         onClick = { /* Go to Description page */ },
@@ -434,24 +532,15 @@ fun Milk(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit) {
                         painter = painterResource(R.drawable.milk_bottle_icon),
                         contentDescription = stringResource(R.string.milk_bottle_image)
                     )
-                    IconButton(
-                        onClick = { onAddToCart(cartItem) },
+                    ProductCartCounterButton(
+                        quantity = quantity,
+                        onAddToCart = { onAddToCart(cartItem) },
+                        onIncrease = { onIncreaseQuantity(cartItem) },
+                        onDecrease = { onDecreaseQuantity(cartItem) },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(horizontal = 3.dp, vertical = 4.dp)
-                            .clip(RectangleShape)
-                            .size(35.dp),
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = Color(0xFF075E46),
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.add_to_cart),
-                            tint = Color.White
-                        )
-                    }
+                    )
                 }
             }
             Spacer(modifier = Modifier.padding(top = 10.dp))
@@ -540,7 +629,13 @@ fun Milk(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit) {
 }
 
 @Composable
-fun Ghee(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
+fun Ghee(
+    cartItems: List<CartItem>,
+    onAddToCart: (CartItem) -> Unit,
+    onIncreaseQuantity: (CartItem) -> Unit,
+    onDecreaseQuantity: (CartItem) -> Unit,
+    onBuyNow: (CartItem) -> Unit
+) {
     val itemName = stringResource(R.string.ghee_1l)
     val itemPrice = stringResource(R.string.price_1100)
     val originalPrice = stringResource(R.string.price_1200)
@@ -556,6 +651,7 @@ fun Ghee(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
         originalPrice = originalPrice
     )
     val cartItem = product.toCartItem()
+    val quantity = cartItems.find { it.id == cartItem.id }?.quantity ?: 0
     
     Card(
         onClick = { /* Go to Description page */ },
@@ -578,24 +674,15 @@ fun Ghee(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
                         contentDescription = stringResource(R.string.milk_bottle_image),
                         modifier = Modifier.fillMaxSize()
                     )
-                    IconButton(
-                        onClick = { onAddToCart(cartItem) },
+                    ProductCartCounterButton(
+                        quantity = quantity,
+                        onAddToCart = { onAddToCart(cartItem) },
+                        onIncrease = { onIncreaseQuantity(cartItem) },
+                        onDecrease = { onDecreaseQuantity(cartItem) },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(horizontal = 3.dp, vertical = 4.dp)
-                            .clip(RectangleShape)
-                            .size(35.dp),
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = Color(0xFF075E46),
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.add_to_cart),
-                            tint = Color.White
-                        )
-                    }
+                    )
                 }
             }
             Spacer(modifier = Modifier.padding(top = 10.dp))
@@ -680,7 +767,13 @@ fun Ghee(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
 }
 
 @Composable
-fun Dahi(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
+fun Dahi(
+    cartItems: List<CartItem>,
+    onAddToCart: (CartItem) -> Unit,
+    onIncreaseQuantity: (CartItem) -> Unit,
+    onDecreaseQuantity: (CartItem) -> Unit,
+    onBuyNow: (CartItem) -> Unit
+) {
     val itemName = stringResource(R.string.dahi_1kg)
     val itemPrice = stringResource(R.string.price_90)
     val originalPrice = stringResource(R.string.price_95)
@@ -696,7 +789,8 @@ fun Dahi(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
         originalPrice = originalPrice
     )
     val cartItem = product.toCartItem()
-    
+    val quantity = cartItems.find { it.id == cartItem.id }?.quantity ?: 0
+
     Card(
         onClick = { /* Go to Description page */ },
         modifier = Modifier.padding(start = 20.dp, top = 20.dp)
@@ -718,24 +812,15 @@ fun Dahi(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
                         contentDescription = stringResource(R.string.dahi_image),
                         modifier = Modifier.fillMaxSize()
                     )
-                    IconButton(
-                        onClick = { onAddToCart(cartItem) },
+                    ProductCartCounterButton(
+                        quantity = quantity,
+                        onAddToCart = { onAddToCart(cartItem) },
+                        onIncrease = { onIncreaseQuantity(cartItem) },
+                        onDecrease = { onDecreaseQuantity(cartItem) },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(horizontal = 3.dp, vertical = 4.dp)
-                            .clip(RectangleShape)
-                            .size(35.dp),
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = Color(0xFF075E46),
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.add_to_cart),
-                            tint = Color.White
-                        )
-                    }
+                    )
                 }
             }
             Spacer(modifier = Modifier.padding(top = 10.dp))
@@ -819,7 +904,13 @@ fun Dahi(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
 }
 
 @Composable
-fun Paneer(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
+fun Paneer(
+    cartItems: List<CartItem>,
+    onAddToCart: (CartItem) -> Unit,
+    onIncreaseQuantity: (CartItem) -> Unit,
+    onDecreaseQuantity: (CartItem) -> Unit,
+    onBuyNow: (CartItem) -> Unit
+) {
     val itemName = stringResource(R.string.paneer_1kg)
     val itemPrice = stringResource(R.string.price_400)
     val originalPrice = stringResource(R.string.price_425)
@@ -835,7 +926,8 @@ fun Paneer(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
         originalPrice = originalPrice
     )
     val cartItem = product.toCartItem()
-    
+    val quantity = cartItems.find { it.id == cartItem.id }?.quantity ?: 0
+
     Card(
         onClick = { /* Go to Description page */ },
         modifier = Modifier.padding(start = 20.dp, top = 20.dp)
@@ -857,24 +949,15 @@ fun Paneer(onAddToCart: (CartItem) -> Unit, onBuyNow: (CartItem) -> Unit){
                         contentDescription = stringResource(R.string.paneer_image),
                         modifier = Modifier.fillMaxSize()
                     )
-                    IconButton(
-                        onClick = { onAddToCart(cartItem) },
+                    ProductCartCounterButton(
+                        quantity = quantity,
+                        onAddToCart = { onAddToCart(cartItem) },
+                        onIncrease = { onIncreaseQuantity(cartItem) },
+                        onDecrease = { onDecreaseQuantity(cartItem) },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(horizontal = 3.dp, vertical = 4.dp)
-                            .clip(RectangleShape)
-                            .size(35.dp),
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = Color(0xFF075E46),
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.add_to_cart),
-                            tint = Color.White
-                        )
-                    }
+                    )
                 }
             }
             Spacer(modifier = Modifier.padding(top = 10.dp))
