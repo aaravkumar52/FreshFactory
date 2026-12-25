@@ -1,0 +1,73 @@
+name: FreshFactory CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  # -----------------------------------------------------------------
+  # Job 1: Build & Test Native Android Application (:app)
+  # -----------------------------------------------------------------
+  build-android-app:
+    name: Build & Test Android App
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Make Gradle Executable
+        run: chmod +x gradlew
+
+      - name: Run Android Unit Tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Build Android Debug APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: freshfactory-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+  # -----------------------------------------------------------------
+  # Job 2: Build & Test Ktor Backend Server (:server)
+  # -----------------------------------------------------------------
+  build-ktor-backend:
+    name: Build & Test Ktor Server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Make Gradle Executable
+        run: chmod +x gradlew
+
+      - name: Run Ktor Server Tests
+        run: ./gradlew :server:test
+
+      - name: Build Ktor Server Jar
+        run: ./gradlew :server:assemble
